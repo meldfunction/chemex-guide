@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Chemex Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --book-width: 98vw;
+            --book-height: 90vh;
+            --page-width: calc(var(--book-width) / 2); /* Each page is half the book's width */
+            --page-height: var(--book-height);
+        }
+
+        @media (min-width: 1024px) {
+            :root {
+                --book-width: 95vw;
+                --book-height: 85vh;
+            }
+        }
+        @media (min-width: 1440px) {
+            :root {
+                --book-width: 1200px;
+                --book-height: 800px;
+            }
+        }
+
+
+        body {
+            font-family: 'Lora', serif;
+            background-color: #FDF8F2; /* Soft cream background */
+            color: #4A4A4A;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        h1, h2, h3 {
+            font-family: 'Inter', sans-serif;
+            font-weight: 700;
+        }
+
+        .book-container {
+            perspective: 2500px;
+            position: relative; 
+            width: var(--book-width);
+            height: var(--book-height);
+            display: flex; 
+            justify-content: center;
+            align-items: center;
+        }
+
+        .book {
+            width: 100%; 
+            height: 100%; 
+            position: relative;
+            transform-style: preserve-3d;
+        }
+
+        .page {
+            width: var(--page-width); /* Each 'page' is a single leaf */
+            height: var(--page-height);
+            position: absolute;
+            top: 0;
+            /* `left` will be set by JS based on whether it's left or right page of the spread */
+            transform-origin: left center; /* Always flip from the left edge of the page */
+            transition: transform 0s ease-in-out; /* NO ANIMATION for 'physics' */
+            transform-style: preserve-3d;
+            background-color: #fff;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            overflow: hidden; 
+        }
+
+        /* Front and back of a single physical page */
+        .page-front, .page-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            padding: 2rem;
+            box-sizing: border-box;
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden; 
+            transform: translateZ(0.1px); 
+            display: flex; 
+            flex-direction: column; 
+            overflow-y: auto; /* Allow content to scroll within its half-page */
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .page-back {
+            transform: rotateY(180deg) translateZ(0.1px); 
+        }
+
+        /* This class will un-mirror content for readability when page-back is visible */
+        .page-back-content-readable {
+            transform: scaleX(-1);
+        }
+        
+        .page.flipped {
+            transform: rotateY(-179.9deg) translateZ(0.1px); /* Slight adjustment for smooth flip */
+            opacity: 0.9; /* Slight transparency for stacked pages */
+            box-shadow: -8px 8px 15px rgba(0,0,0,0.15); /* Shadow for flipped pages */
+        }
+
+        /* Page number styling for individual pages */
+        .page-number {
+            position: absolute;
+            bottom: 1rem;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.875rem;
+            color: #999;
+            z-index: 10;
+        }
+
+        .nav-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 50px;
+            height: 50px;
+            background-color: rgba(168, 216, 234, 0.8);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 1000;
+            transition: background-color 0.3s, transform 0.2s;
+            border: 2px solid white;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .nav-arrow:hover {
+            background-color: #89C2D9;
+            transform: translateY(-50%) scale(1.1);
+        }
+        #prev-arrow { left: -70px; } 
+        #next-arrow { right: -70px; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+        }
+        th, td {
+            border: 1px solid #e2e8f0; 
+            padding: 0.75rem;
+            text-align: left;
+        }
+        th {
+            background-color: #f8f8f8; 
+            font-weight: 600;
+            color: #333;
+        }
+        ul {
+            list-style-type: disc;
+            margin-left: 1.25rem;
+        }
+        ul ul {
+            list-style-type: circle;
+            margin-left: 1rem;
+        }
+        li {
+            margin-bottom: 0.5rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4">
+
+    <div class="book-container">
+        <div id="book" class="book">
+            <!-- Page 1 (index 0): Cover Front / TOC Back -->
+            <div class="page">
+                <div class="page-front bg-cover bg-center" style="background-color: #5E8B7E;">
+                    <div class="flex flex-col items-center justify-center h-full text-white text-center p-4">
+                        <h1 class="text-4xl md:text-5xl font-bold">The Chemex Guide</h1>
+                        <p class="text-lg mt-2">For People Who Actually Care About Coffee</p>
+                        <p class="mt-8 text-sm opacity-80">A brutally honest manual for those ready to graduate from gas station swill</p>
+                        <p class="mt-4 text-sm opacity-80">Click the arrow to begin</p>
+                    </div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-sm">
+                            <h2 class="text-xl font-bold border-b pb-2 mb-4">Table of Contents</h2>
+                            <ul class="space-y-2">
+                                <li><strong>Introduction:</strong> The Great American Coffee Lie - Page 3</li>
+                                <li><strong>Chapter 1:</strong> How We Got Here - The Tragic Death of Coffee Culture - Page 5</li>
+                                <li><strong>Chapter 2:</strong> The Chemex - An Accidental Revolution - Page 9</li>
+                                <li><strong>Chapter 3:</strong> Choosing Your Path - The Equipment That Defines You - Page 13</li>
+                                <li><strong>Chapter 4:</strong> The Ritual - Why Process Matters More Than Product - Page 19</li>
+                                <li><strong>Chapter 5:</strong> When Things Go Wrong - A Field Guide to Coffee Disasters - Page 25</li>
+                                <li><strong>Chapter 6:</strong> Beyond the Basics - The Obsessive's Journey - Page 29</li>
+                                <li><strong>Chapter 7:</strong> Maintenance as Meditation - Caring for Your Tools - Page 33</li>
+                                <li><strong>Conclusion:</strong> Your Transformation Awaits - Page 37</li>
+                            </ul>
+                        </main>
+                        <div class="page-number">2</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 2 (index 1): Intro Part 1 / Path Forward -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Introduction: The Great American Coffee Lie</h2></header>
+                        <p>There's a lie we tell ourselves every morning at 7 AM, standing bleary-eyed in our kitchens, pressing that little plastic button on a machine that sounds like it's dying. We tell ourselves we're drinking coffee. We're not. We're drinking the ghost of coffee, the corporate-approved shadow of what coffee used to be before America got its hands on it and decided it needed to be faster, cheaper, and more profitable.</p>
+                        <p>This lie has become so pervasive, so deeply embedded in our morning routines, that we've forgotten what coffee actually tastes like. We've accepted that coffee should be bitter, that it needs sugar and cream to be palatable, that brewing it properly is somehow an elitist pursuit reserved for pretentious hipsters with too much time on their hands.</p>
+                        <p>But here's the thing about lies: once you see through them, you can't unsee the truth.</p>
+                        <p>The truth is that coffee—real coffee—doesn't need fixing. It doesn't need flavored syrups or artificial sweeteners or whipped cream. It doesn't need to be consumed as quickly as possible before you taste it too closely. Good coffee is something you want to linger over, something that rewards attention rather than punishes it.</p>
+                    </main>
+                    <div class="page-number">3</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">The Path Forward</h2></header>
+                            <p>This book isn't just about learning to use a Chemex, though you'll certainly master that particular piece of equipment. It's about understanding why the Chemex exists in the first place, why a German chemist in 1941 felt compelled to reinvent coffee brewing from the ground up, and why his solution remains largely unchanged 80+ years later while everything else in your kitchen has been "improved" beyond recognition.</p>
+                            <p>You're about to embark on a journey that will transform not just your morning routine, but your entire relationship with one of the world's most beloved beverages. You'll learn to taste notes you didn't know existed, to appreciate subtleties that have been beaten out of commercial coffee, and to understand why so many people around the world treat coffee preparation as a sacred ritual rather than a necessary evil.</p>
+                            <p>What awaits you:</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li>The ability to make coffee that doesn't need anything added to it</li>
+                                <li>An understanding of why your current routine has been sabotaging your mornings</li>
+                                <li>The knowledge to never again accept terrible coffee as "normal"</li>
+                                <li>A morning ritual that centers you instead of just caffeinating you</li>
+                                <li>The satisfaction that comes from mastering a craft that most people have outsourced to machines</li>
+                            </ul>
+                            <p>The investment is real—both in time and money. The learning curve exists. There will be mornings when your coffee tastes terrible and you don't know why. But on the other side of that struggle lies something most Americans have never experienced: coffee that tastes like the place it came from, prepared by someone who cares enough to do it right.</p>
+                            <p>Welcome to the resistance against mediocrity. Let's begin.</p>
+                        </main>
+                        <div class="page-number">4</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 3 (index 2): Chapter 1 Part 1 / K-Cup Catastrophe -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 1: How We Got Here - The Tragic Death of Coffee Culture</h2></header>
+                        <h3 class="text-xl font-bold mb-2">The Original Sin: Convenience Over Quality</h3>
+                        <p>To understand why the Chemex matters, you first have to understand what we lost. Picture this: it's 1950, and coffee in America is still a craft. Your grandmother grinds beans fresh each morning, measures carefully, times her brewing. Coffee is an event, not a transaction. The morning cup is earned, not grabbed.</p>
+                        <p>Then something happened that seemed like progress but was actually the beginning of the end: we decided that convenience was more important than quality. It started innocently enough—instant coffee for soldiers in World War II. But like most wartime compromises that linger too long, what began as necessity became habit, and habit became expectation.</p>
+                        <p>Fast-forward to today, and we've perfected the art of making coffee that requires no skill, no attention, no care, and—surprise!—tastes like it. We've created a generation of coffee drinkers who think coffee should taste burnt because that's the only version they've ever known. We've normalized adding so much sugar and cream to our morning cup that we're essentially drinking coffee-flavored milkshakes and calling it sophisticated.</p>
+                    </main>
+                    <div class="page-number">5</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">The K-Cup Catastrophe: A Case Study in How to Ruin Everything</h2></header>
+                            <p>Let's talk about the elephant in every office break room: the Keurig machine. Here's a device that takes everything magical about coffee—the grinding, the measuring, the timing, the pouring—and automates it all away. It's the ultimate expression of American efficiency: we identified every step that required human judgment and eliminated it.</p>
+                            <p>The result? Coffee that tastes like it was filtered through a gym sock, costs more per cup than premium beans brewed properly, and creates enough plastic waste to make environmentalists weep. But hey, it's convenient.</p>
+                            <p class="italic text-sm text-center border-t border-b py-2 my-4">💡 Did You Know? John Sylvan, who invented the K-Cup, has publicly stated he regrets creating it. Even the inventor thinks his creation was a mistake. That should tell you something about the direction we've taken.</p>
+                            <h3 class="text-xl font-bold mb-2">The Real Cost of Convenience: The Trade-offs We Made</h3>
+                            <table class="w-full text-left border border-gray-200 rounded-lg">
+                                <thead>
+                                    <tr>
+                                        <th>Trade-Off</th>
+                                        <th>Before Convenience</th>
+                                        <th>After Convenience</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Quality</strong></td>
+                                        <td>Skillful Brewing</td>
+                                        <td>30 Seconds</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Freshness</td>
+                                        <td>Fresh-Ground Beans</td>
+                                        <td>Weeks-Old Grounds</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Control</strong></td>
+                                        <td>Adjustable Variables</td>
+                                        <td>One Button</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Craft</strong></td>
+                                        <td>Personal Skill</td>
+                                        <td>Corporate Uniformity</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Sustainability</strong></td>
+                                        <td>Permanent Equipment</td>
+                                        <td>Daily Waste</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </main>
+                        <div class="page-number">6</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 4 (index 3): Starbucks Revolution / What We Lost Along the Way -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">The Starbucks Revolution That Wasn't</h2></header>
+                        <p>And then there's Starbucks, which convinced America it was revolutionizing coffee culture while actually just industrializing it more efficiently than anyone had before. They gave us the vocabulary of coffee—macchiato, cappuccino, americano—while serving versions of these drinks that would make an Italian barista consider violence.</p>
+                        <p>Starbucks didn't elevate coffee culture; they commoditized it. They turned coffee shops into fast-food restaurants with better PR. They trained customers to expect their coffee burnt (they call it "bold") and sweet (because sugar hides mistakes). Most insidiously, they convinced people that paying $6 for a drink with more sugar than a Coke was somehow an upgrade from the office coffee pot.</p>
+                        <h3 class="text-xl font-bold mb-2">The Starbucks Effect on Coffee Expectations:</h3>
+                        <p>The real genius of Starbucks wasn't their coffee—it was their marketing. They made people feel sophisticated for ordering a "venti Pike Place with room" when what they were really doing was buying industrial coffee with a fancy name. They created a culture where knowing the difference between a cappuccino and a latte felt like coffee expertise, while actual coffee expertise—understanding origins, processing methods, brewing variables—remained mysterious and intimidating.</p>
+                        <p>This is what happens when corporations take over culture: they simplify it until it's no longer culture at all, just commerce wearing culture's clothes.</p>
+                    </main>
+                    <div class="page-number">7</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">What We Lost Along the Way</h2></header>
+                            <p>Before convenience conquered coffee, brewing was a skill passed down through generations. Your grandfather knew his grinder's quirks. Your mother could tell by smell when the water was the right temperature. Coffee was regional, seasonal, personal. It varied from house to house, from month to month, from season to season.</p>
+                            <p>We traded all of that—the knowledge, the variation, the personal connection—for consistency and speed. And the really tragic part? We told ourselves it was an improvement.</p>
+                            <h3 class="text-xl font-bold mb-2">The Skills We Forgot:</h3>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li>How to judge grind size by feel</li>
+                                <li>When water sounds right for brewing</li>
+                                <li>How to adjust for weather and humidity</li>
+                                <li>What good coffee actually tastes like</li>
+                                <li>Why timing matters in extraction</li>
+                                <li>How to taste terroir in a cup</li>
+                            </ul>
+                            <p>These weren't esoteric skills reserved for professionals. They were basic competencies that regular people developed through daily practice. They were part of being a functional adult, like knowing how to cook an egg or change a tire.</p>
+                            <p>The good news—and the reason this book exists—is that the knowledge isn't lost. The tools exist. The beans are available. The only thing standing between you and genuinely excellent coffee is the willingness to admit that your current routine isn't working and to invest the time to learn something better.</p>
+                            <p>This isn't about becoming a coffee snob or spending ridiculous amounts of money or turning your kitchen into a laboratory. It's about reclaiming a small piece of craft in a world that's trying to automate everything. It's about starting your day with something you made yourself, with your own hands, using skills you developed through practice.</p>
+                            <p>The Chemex—which we'll meet properly in the next chapter—represents a different philosophy entirely. It assumes you want to participate in making your coffee, not just consume it. It assumes you have five minutes in the morning to do something mindfully. It assumes quality matters more than speed.</p>
+                            <p>It assumes, in other words, that you're not willing to settle for the lie anymore.</p>
+                        </main>
+                        <div class="page-number">8</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 5 (index 4): Chapter 2 Part 1 / Accidental Art Object -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 2: The Chemex - An Accidental Revolution</h2></header>
+                        <h3 class="text-xl font-bold mb-2">A Mad Scientist's Gift to Coffee</h3>
+                        <p>In 1941, while Americans were learning to drink instant coffee and thinking it was progress, a German chemist named Dr. Peter Schlumbohm was having none of it. Schlumbohm had fled Nazi Germany and landed in New York City, where he encountered American coffee and was apparently horrified by what he found.</p>
+                        <p>This wasn't just any chemist having opinions about coffee. Schlumbohm held over 300 patents and had a particular genius for seeing problems that everyone else had learned to accept. When he looked at coffee brewing in America, he saw a system that was fundamentally broken: poor extraction, bitter flavors, grounds in the cup, and equipment that was impossible to clean properly.</p>
+                        <p>So he did what any reasonable chemist would do: he invented a better way from scratch.</p>
+                        <p>The Chemex wasn't designed by committee or market-tested or focus-grouped. It was designed by one person who understood the chemistry of extraction and wasn't willing to compromise. Schlumbohm borrowed principles from laboratory filtration, applied them to coffee brewing, and created something that was both scientifically perfect and stunningly beautiful.</p>
+                    </main>
+                    <div class="page-number">9</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">The Accidental Art Object</h2></header>
+                            <p>Here's what's remarkable about the Chemex: Schlumbohm wasn't trying to create a design icon. He was trying to solve functional problems. The hourglass shape wasn't aesthetic—it was about optimal flow rates. The wooden collar wasn't decoration—it was about handling hot glass safely. The glass spout wasn't elegant—it was about pouring cleanly without drips.</p>
+                            <p>But when you solve functional problems correctly, beauty often emerges as a byproduct. The Chemex is gorgeous precisely because every element serves a purpose. There's nothing extraneous, nothing added for show. It's pure function expressed in perfect form.</p>
+                            <p class="italic text-sm text-center border-t border-b py-2 my-4">🎨 Museum Credentials: The Chemex resides in the permanent collections of the Museum of Modern Art, the Philadelphia Museum of Art, and the Smithsonian. Your Keurig machine is in exactly zero museums and never will be.</p>
+                            <h3 class="text-xl font-bold mb-2">The Design Elements That Matter:</h3>
+                            <table class="w-full text-left border border-gray-200 rounded-lg">
+                                <thead>
+                                    <tr>
+                                        <th>Feature</th>
+                                        <th>Scientific Purpose</th>
+                                        <th>Aesthetic Result</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td>Hourglass shape</td>
+                                        <td>Creates optimal flow dynamics</td>
+                                        <td>Elegant, unmistakable silhouette</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Thick glass</td>
+                                        <td>Temperature stability, no flavor absorption</td>
+                                        <td>Substantial, quality feel</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Wooden collar</td>
+                                        <td>Heat-resistant handle</td>
+                                        <td>Natural contrast, tactile warmth</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Glass spout</td>
+                                        <td>Clean pouring, no metal taste</td>
+                                        <td>Integrated, seamless design</td>
+                                    </tr>
+                                    <tr>
+                                        <td>Conical filter</td>
+                                        <td>Even extraction over entire coffee bed</td>
+                                        <td>Perfect proportions</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p>This is what happens when engineers design for performance first: you get products that work better and, almost incidentally, look better than anything designed primarily for appearance.</p>
+                        </main>
+                        <div class="page-number">10</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 6 (index 5): Science of Extraction / Why Thick Filters Change Everything -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">The Science of Extraction</h2></header>
+                        <p>To understand why the Chemex works so well, you need to understand what's actually happening when you brew coffee. Coffee brewing is fundamentally about extraction—pulling the good stuff (sugars, acids, aromatic compounds) out of coffee beans while leaving behind the bad stuff (bitter compounds, harsh tannins).</p>
+                        <p>This is where most coffee brewing goes wrong. Over-extract and you get bitterness. Under-extract and you get sourness. The sweet spot—where you get complexity without harshness—requires precise control of variables that most brewing methods ignore entirely.</p>
+                        <h3 class="text-xl font-bold mb-2">The Variables That Matter:</h3>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Grind size</strong> - Controls surface area and extraction rate</li>
+                            <li><strong>Water temperature</strong> - Affects solubility of different compounds</li>
+                            <li><strong>Contact time</strong> - How long water touches coffee</li>
+                            <li><strong>Turbulence</strong> - How water moves through the coffee bed</li>
+                            <li><strong>Filter properties</strong> - What gets through and what doesn't</li>
+                        </ul>
+                        <p>The Chemex controls every single one of these variables better than any other brewing method. The thick filters remove oils and fine particles that would make coffee muddy. The pouring technique allows you to control contact time and turbulence. The glass construction gives you visual feedback about what's happening.</p>
+                    </main>
+                    <div class="page-number">11</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Why Thick Filters Change Everything</h2></header>
+                            <p>Let's talk about those filters, because they're the secret to why Chemex coffee tastes different from everything else. Chemex filters are 20-30% thicker than regular coffee filters, and they're engineered to remove specific elements from your brew that other methods let through:</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Oils:</strong> Coffee naturally contains oils that can contribute to bitterness and a muddy mouthfeel. Chemex filters trap these oils, resulting in a cleaner, brighter cup.</li>
+                                <li><strong>Fine Particles (Fines):</strong> Even with the best grinder, some tiny dust-like particles of coffee will be created. These fines can over-extract quickly and lead to bitterness and sediment in your cup. The thick Chemex filter traps them effectively.</li>
+                            </ul>
+                            <p>The result is a coffee that is remarkably clean, bright, and free of bitterness. It allows the subtle flavors and aromatic compounds of the coffee to shine through, unmasked by harshness. This is why many people describe Chemex coffee as tasting "pure" or "tea-like."</p>
+                            <p>When you buy a Chemex, you're not just buying a coffee maker. You're buying back your morning routine from corporate convenience culture. You're investing in a skill, choosing craft over commodity, and reclaiming a small piece of your day for something real.</p>
+                            <p>It's an act of quiet rebellion against the fast-foodification of everything. It's a commitment to slowing down, paying attention, and demanding more from your daily rituals. It's about tasting coffee as it was meant to be tasted, and rediscovering the simple pleasure of a perfectly brewed cup.</p>
+                            <p>Ready to choose your weapon? Let's move on to the equipment you'll need.</p>
+                        </main>
+                        <div class="page-number">12</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 7 (index 6): Chapter 3 Part 1 / Chapter 3 Cont. (Enthusiast) -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 3: Choosing Your Path - The Equipment That Defines You</h2></header>
+                        <p>Let’s be brutally honest: good coffee equipment costs real money. But the relationship between price and performance isn't linear. You can spend $100 and get coffee that's 90% as good as someone spending $1000, IF you prioritize correctly.</p>
+                        <p>Nothing—and I mean nothing—affects your coffee quality more than your grinder. A blade grinder doesn't grind; it smashes beans into a chaotic mix of dust and boulders. This inconsistency means you'll have simultaneously over-extracted bitter fines and under-extracted sour boulders. A real burr grinder is where your journey begins. Invest here first.</p>
+                        <p>Beyond the grinder, you need a good scale to measure your beans and water, and a kettle that allows for precise temperature control and a controlled pour. These tools enable the consistency needed for truly excellent coffee.</p>
+                        <h3 class="text-xl font-bold mb-2">The Pragmatist ($200-400): You just want coffee that doesn't suck.</h3>
+                        <p>You appreciate good coffee but aren't looking to make it a full-blown hobby. You want significant improvement over automatic drip or K-Cups without breaking the bank.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Grinder:</strong> Baratza Encore ESP ($199) - A fantastic entry-level burr grinder that offers consistent results.</li>
+                            <li><strong>Scale:</strong> OXO Brew Scale with Timer ($55) - Simple, accurate, and includes a timer for brewing.</li>
+                            <li><strong>Kettle:</strong> Bonavita 1.0L Gooseneck Kettle ($35) - Non-electric, but offers the essential gooseneck for controlled pouring. You heat it on the stovetop.</li>
+                            <li><strong>Chemex:</strong> 6-cup Chemex ($45) - The iconic brewer itself.</li>
+                            <li><strong>Filters:</strong> Chemex Bonded Filters (FSC) ($15/100) - Essential.</li>
+                        </ul>
+                        <p class="font-bold">Total Estimated Cost: ~$349</p>
+                    </main>
+                    <div class="page-number">13</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Chapter 3: Choosing Your Path (Cont.)</h2></header>
+                            <h3 class="text-xl font-bold mb-2">The Enthusiast ($400-800): You enjoy the process as much as the result and love to experiment.</h3>
+                            <p>You appreciate the subtle differences a better grinder or a more precise kettle can make. You're willing to invest in tools that enhance your brewing experience and offer more control.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Grinder:</strong> Baratza Virtuoso+ ($249) - An upgrade from the Encore, offering even more consistent grind quality.</li>
+                                <li><strong>Scale:</strong> Hario V60 Metal Drip Scale ($65) - Compact, stylish, and highly accurate.</li>
+                                <li><strong>Kettle:</strong> Fellow Stagg EKG Electric Pour-Over Kettle ($149) - Precise temperature control and iconic design for perfect pouring.</li>
+                                <li><strong>Chemex:</strong> 8-cup Chemex ($50) - Slightly larger for more flexibility.</li>
+                                <li><strong>Filters:</strong> Chemex Bonded Filters (FSC) ($15/100)</li>
+                            </ul>
+                            <p class="font-bold">Total Estimated Cost: ~$578</p>
+                            <h3 class="text-xl font-bold mb-2">The Obsessive ($800+): You are chasing the perfect cup and believe it’s achievable through relentless attention to detail.</h3>
+                            <p>You are willing to invest in equipment that offers the highest level of precision, control, and aesthetic pleasure. Every variable matters.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Grinder:</strong> Fellow Ode Gen 2 with SSP Burrs upgrade ($365 + $185 for burrs) - Exceptional grind quality, designed specifically for pour-over.</li>
+                                <li><strong>Scale:</strong> Acaia Pearl ($140) - The gold standard in coffee scales, with rapid response time and integrated app features.</li>
+                                <li><strong>Kettle:</strong> Fellow Stagg EKG Pro ($195) - Even more advanced control, connectivity, and premium build quality.</li>
+                                <li><strong>Chemex:</strong> 10-cup Chemex ($60) - For larger batches or just because you can.</li>
+                                <li><strong>Filters:</strong> Chemex Bonded Filters (FSC) ($15/100)</li>
+                            </ul>
+                            <p class="font-bold">Total Estimated Cost: ~$964</p>
+                            <p>Regardless of your budget, the key is to invest in a good burr grinder first. It's the single most impactful upgrade you can make to your coffee experience. The rest is about refining your process and enjoying the journey.</p>
+                        </main>
+                        <div class="page-number">14</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 8 (index 7): Chapter 3 Cont. (Obsessive) / Ideal Setup Visualized -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 3: Choosing Your Path (Cont.)</h2></header>
+                        <h3 class="text-xl font-bold mb-2">Beyond the Essentials: Nice-to-Haves</h3>
+                        <p>Once you have the core equipment, there are a few other items that can elevate your experience from "great" to "exceptional" and streamline your process. These aren't mandatory, but they are highly recommended for the serious enthusiast.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Gooseneck Pour-Over Kettle:</strong> Even if you start with a stovetop kettle, upgrading to an electric gooseneck kettle with precise temperature control (like the Fellow Stagg EKG mentioned above) is a game-changer. It allows for an incredibly controlled and even pour, which is crucial for proper extraction.</li>
+                            <li><strong>Airtight Coffee Storage:</strong> Coffee goes stale fast once exposed to air. An opaque, airtight container (like an Airscape or Fellow Atmos) will protect your beans from light, heat, and oxygen, preserving their freshness much longer than the bag they came in.</li>
+                            <li><strong>Good Quality Coffee Beans:</strong> This should go without saying, but even the best equipment can't make bad beans taste good. Seek out freshly roasted, whole-bean coffee from reputable local roasters or online specialty coffee purveyors. Look for roast dates, not "best by" dates.</li>
+                            <li><strong>Dedicated Cleaning Brushes:</strong> Keeping your Chemex and grinder clean is paramount. A good bottle brush for the Chemex and a brush for your grinder's burrs will ensure no old coffee residue taints your fresh brew.</li>
+                        </ul>
+                        <h3 class="text-xl font-bold mb-2">Where to Buy Your Gear:</h3>
+                        <p>Avoid big box stores for specialized coffee equipment. You'll often find outdated models or inferior brands. Instead, look to:</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Specialty Coffee Roasters (Local & Online):</strong> Many roasters also sell high-quality equipment. They often use and recommend the gear they sell.</li>
+                            <li><strong>Dedicated Coffee Equipment Retailers:</strong> Websites like Seattle Coffee Gear, Prima Coffee Equipment, or Clive Coffee specialize in home brewing equipment and have knowledgeable staff.</li>
+                            <li><strong>Amazon:</strong> While convenient, be careful. Ensure you're buying from reputable sellers and double-check product reviews. It's often best to find the model you want elsewhere and then check Amazon for competitive pricing.</li>
+                        </ul>
+                        <p>Remember, this is an investment in your daily enjoyment and well-being. Don't cheap out on the critical components, especially the grinder. You'll thank yourself every morning.</p>
+                    </main>
+                    <div class="page-number">15</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">The Ideal Setup Visualized</h2></header>
+                            <p>Imagine your ideal coffee corner. It’s clean, organized, and everything has its place. This isn't just about aesthetics; it’s about creating an environment that encourages the ritual, not hinders it.</p>
+                            <div class="flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg shadow-inner">
+                                <h3 class="text-xl font-bold mb-4 text-gray-700">Your Chemex Brewing Station</h3>
+                                <div class="w-full h-48 bg-gray-200 flex items-center justify-center rounded-lg overflow-hidden relative">
+                                    <img src="https://placehold.co/400x192/E0E0E0/333333?text=Ideal+Setup+Placeholder" alt="Ideal coffee brewing setup illustration" class="w-full h-full object-cover">
+                                    <p class="absolute text-center text-gray-600 text-sm p-2">
+                                        (Image: A clean counter with Chemex, kettle, grinder, and scale neatly arranged)
+                                    </p>
+                                </div>
+                                <ul class="list-disc text-sm mt-4 w-full">
+                                    <li><strong>The Chemex:</strong> Center stage, ready to receive the brew.</li>
+                                    <li><strong>Gooseneck Kettle:</strong> Positioned for easy, controlled pouring.</li>
+                                    <li><strong>Burr Grinder:</strong> Close at hand for fresh grinding.</li>
+                                    <li><strong>Digital Scale:</strong> Always used to measure coffee and water precisely.</li>
+                                    <li><strong>Airtight Container:</strong> Keeping your precious beans fresh.</li>
+                                    <li><strong>Mugs:</strong> Preheated and ready for the perfect pour.</li>
+                                </ul>
+                                <p class="text-sm italic mt-4 text-gray-600">This organized space minimizes distractions and maximizes focus on the craft.</p>
+                            </div>
+                            <p>This organized space minimizes distractions and maximizes focus on the craft. It tells your brain: "This is important. This is a moment to be present." The fewer barriers you have to a perfect brew, the more likely you are to embrace the ritual.</p>
+                        </main>
+                        <div class="page-number">16</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 9 (index 8): Chapter 4 Part 1 / Ritual Step 1 -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 4: The Ritual - Why Process Matters More Than Product</h2></header>
+                        <h3 class="text-xl font-bold mb-2">The Golden Ratio: Your Starting Point (1:15)</h3>
+                        <p>For Chemex, a great starting point for your coffee-to-water ratio is 1:15. This means for every 1 gram of coffee, you'll use 15 grams of water. For a typical single serving (which is about 300ml or grams of coffee), this translates to 20 grams of coffee.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>20g Coffee : 300g Water</strong> (for a strong, single mug)</li>
+                            <li><strong>30g Coffee : 450g Water</strong> (for a larger mug or two smaller servings)</li>
+                            <li><strong>40g Coffee : 600g Water</strong> (for two standard mugs)</li>
+                        </ul>
+                        <p>Use your scale! Don't eyeball it. Precision is the foundation of consistency, and consistency is how you learn and improve.</p>
+                    </main>
+                    <div class="page-number">17</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">The Ritual: Step-by-Step</h2></header>
+                            <h3 class="text-xl font-bold mb-2">Step 1: The Grind - Destruction as Creation</h3>
+                            <p>Weigh your whole beans. For a 6-cup Chemex, 30-40 grams is a good starting point. Grind them immediately before brewing. The ideal Chemex grind is medium-coarse—like coarse sand or sea salt. Too fine, and your coffee will be over-extracted and bitter. Too coarse, and it will be under-extracted and sour. This is the single most critical variable.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Target Grind:</strong> Medium-coarse (looks like coarse sand)</li>
+                                <li><strong>Why:</strong> Ensures even extraction and proper flow rate through the thick filter.</li>
+                            </ul>
+                            <h3 class="text-xl font-bold mb-2">Step 2: The Filter Ritual - Preparing Sacred Space</h3>
+                            <p>Place the pre-folded Chemex filter into the cone with the triple-folded side facing the spout. Rinse the filter thoroughly with hot water (just off the boil, around 200-205°F or 93-96°C). This removes any papery taste and preheats the Chemex, preventing a drop in temperature when the coffee hits. Discard the rinse water.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Why Rinse:</strong> Eliminates paper flavor, preheats glass.</li>
+                                <li><strong>Water Temp:</strong> 200-205°F ($93-96^\circ\text{C}$) for brewing and rinsing.</li>
+                            </ul>
+                            <h3 class="text-xl font-bold mb-2">Step 3: The Bloom - Awakening the Coffee</h3>
+                            <p>Pour your freshly ground coffee into the rinsed filter. Gently shake to level the bed. Tare your scale to zero. Start a timer. Pour just enough water (about 2-3 times the weight of your coffee, e.g., 60-90g for 30g coffee) to saturate all the grounds. Watch them expand—this is the "bloom" as trapped CO2 escapes. Wait 45 seconds. A big, puffy bloom tells you your beans are fresh.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Ratio:</strong> 2-3x coffee weight in water for bloom.</li>
+                                <li><strong>Time:</strong> 45 seconds for bloom.</li>
+                                <li><strong>Indication:</strong> A good bloom means fresh beans.</li>
+                            </ul>
+                        </main>
+                        <div class="page-number">18</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 10 (index 9): Ritual Step 4 / Ritual Quick Reference -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 4: The Ritual (Cont.)</h2></header>
+                        <h3 class="text-xl font-bold mb-2">Step 4: The Pour - The Art of Control</h3>
+                        <p>After the bloom, slowly and steadily pour the remaining hot water in concentric circles, starting from the center and working your way out, avoiding pouring directly onto the filter paper. Keep the water level relatively consistent, never letting the coffee bed dry out. Continue pouring until you reach your target water weight (e.g., 450g for 30g coffee).</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Pour Technique:</strong> Slow, steady, concentric circles.</li>
+                            <li><strong>Avoid:</strong> Pouring directly onto the filter walls.</li>
+                            <li><strong>Goal:</strong> Maintain consistent water level over coffee bed.</li>
+                        </ul>
+                        <h3 class="text-xl font-bold mb-2">Step 5: The Drawdown - Patience Rewarded</h3>
+                        <p>Once you've poured all your water, let the remaining water drain through the coffee bed. Do not rush this process. The ideal total brew time (including bloom) for a Chemex is typically between 3.5 to 4.5 minutes. If it drains too fast, your grind is too coarse. Too slow, and it's too fine. Remove the filter and enjoy.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Total Brew Time:</strong> 3.5 - 4.5 minutes.</li>
+                            <li><strong>Too Fast:</strong> Grind too coarse.</li>
+                            <li><strong>Too Slow:</strong> Grind too fine.</li>
+                        </ul>
+                        <h3 class="text-xl font-bold mb-2">The Final Act: The Sip</h3>
+                        <p>Once the coffee has fully drained, remove the filter (carefully, it will be hot!). Give the Chemex a gentle swirl to aerate the coffee and mix the different layers of extraction. Pour into a preheated mug and take your first sip. Notice the clarity, the absence of bitterness, and the subtle flavors you might have never noticed in coffee before.</p>
+                        <p>This is your reward. This is why process matters. Because when you pay attention to the process, the product takes care of itself. And the experience of making it becomes as satisfying as drinking it.</p>
+                    </main>
+                    <div class="page-number">19</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">The Ritual: A Quick Reference</h2></header>
+                            <h3 class="text-xl font-bold mb-2">Chemex Brewing Parameters (Starting Point)</h3>
+                            <table class="w-full text-left border border-gray-200 rounded-lg">
+                                <thead>
+                                    <tr>
+                                        <th>Parameter</th>
+                                        <th>Recommendation</th>
+                                        <th>Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>Coffee-to-Water Ratio</strong></td>
+                                        <td>1:15 (e.g., 30g coffee to 450g water)</td>
+                                        <td>Adjust for strength preference</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Grind Size</strong></td>
+                                        <td>Medium-Coarse</td>
+                                        <td>Like coarse sand/sea salt</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Water Temperature</strong></td>
+                                        <td>200-205°F ($93-96^\circ\text{C}$)</td>
+                                        <td>Just off the boil</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Filter Rinse</strong></td>
+                                        <td>Thoroughly with hot water</td>
+                                        <td>Removes paper taste, preheats Chemex</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Bloom Water</strong></td>
+                                        <td>2-3x coffee weight (e.g., 60-90g for 30g coffee)</td>
+                                        <td>Saturate all grounds evenly</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Bloom Time</strong></td>
+                                        <td>45 seconds</td>
+                                        <td>Allows CO2 to escape, indicates freshness</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Pour Technique</strong></td>
+                                        <td>Slow, steady, concentric circles</td>
+                                        <td>Avoid filter walls; maintain consistent water level</td>
+                                    </tr>
+                                    <tr>
+                                        <td><strong>Total Brew Time (incl. bloom)</strong></td>
+                                        <td>3:30 - 4:30 minutes</td>
+                                        <td>Adjust grind to hit this target</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            <p class="mt-4">This table provides a solid foundation. Remember, these are starting points. Your specific beans, water, and personal taste will dictate minor adjustments. The next chapter will help you troubleshoot when things don't go as planned.</p>
+                        </main>
+                        <div class="page-number">20</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 11 (index 10): Chapter 5 Part 1 / Common Chemex Problems & Solutions (Weak/Sediment) -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 5: When Things Go Wrong - A Field Guide to Coffee Disasters</h2></header>
+                        <p>Bad coffee is a better teacher than good coffee because it tells you exactly what went wrong. Before you can fix a problem, you have to learn to speak the language of extraction. The two most common culprits are under-extraction and over-extraction, and they taste distinctly different.</p>
+                        <h3 class="text-xl font-bold mb-2">The Flavor Language of Extraction</h3>
+                        <table class="w-full text-left border border-gray-200 rounded-lg">
+                            <thead>
+                                <tr>
+                                    <th>Taste Profile</th>
+                                    <th>Likely Cause</th>
+                                    <th>Brew Time Indication</th>
+                                    <th>Common Fix</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td><strong>Sour/Acidic</strong> (like lemon juice or weak tea)</td>
+                                    <td>Under-extraction</td>
+                                    <td>Too Fast</td>
+                                    <td><strong>Make your grind FINER.</strong></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Bitter</strong> (like burnt toast or ash)</td>
+                                    <td>Over-extraction</td>
+                                    <td>Too Slow</td>
+                                    <td><strong>Make your grind COARSER.</strong></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <p class="mt-4">This table is your fundamental diagnostic tool. The vast majority of Chemex issues can be resolved by adjusting your grind size. Always change only one variable at a time!</p>
+                    </main>
+                    <div class="page-number">21</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Common Chemex Problems & Solutions</h2></header>
+                            <h3 class="text-xl font-bold mb-2">Problem: Coffee tastes Weak or Watery (and not sour)</h3>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Possible Causes:</strong>
+                                    <ul>
+                                        <li>Not enough coffee for the amount of water (wrong ratio).</li>
+                                        <li>Water temperature too low.</li>
+                                        <li>Uneven pour, leading to "channels" of water bypassing coffee.</li>
+                                    </ul>
+                                </li>
+                                <li><strong>Fixes:</strong>
+                                    <ul>
+                                        <li><strong>Increase Coffee Dose:</strong> Use more coffee relative to water (e.g., go from 1:15 to 1:14).</li>
+                                        <li><strong>Check Water Temp:</strong> Ensure your water is between 200-205°F ($93-96^\circ\text{C}$).</li>
+                                        <li><strong>Improve Pour Technique:</strong> Ensure all grounds are evenly saturated, especially during the bloom and subsequent pours. Use a gooseneck kettle.</li>
+                                    </ul>
+                                </li>
+                            </ul>
+                            <h3 class="text-xl font-bold mb-2">Problem: Sediment in the Cup</h3>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Possible Causes:</strong>
+                                    <ul>
+                                        <li>Grind is too fine, producing excessive "fines."</li>
+                                        <li>Filter not properly seated or too much agitation.</li>
+                                    </ul>
+                                </li>
+                                <li><strong>Fixes:</strong>
+                                    <ul>
+                                        <li><strong>Adjust Grind:</strong> Make your grind slightly coarser.</li>
+                                        <li><strong>Re-seat Filter:</strong> Ensure the filter is securely in place and the triple-folded side is over the spout.</li>
+                                        <li><strong>Gentler Pour:</strong> Reduce aggressive pouring that might dislodge fines.</li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </main>
+                        <div class="page-number">22</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 12 (index 11): Flat/Dull, Too Long/Short Drainage -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 5: When Things Goes Wrong (Cont.)</h2></header>
+                        <h3 class="text-xl font-bold mb-2">Problem: Coffee Tastes Flat or Dull</h3>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Possible Causes:</strong>
+                                <ul>
+                                    <li>Stale coffee beans.</li>
+                                    <li>Too much water for the amount of coffee (over-dilution).</li>
+                                    <li>Water quality issues (too soft, too hard).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Fixes:</strong>
+                                <ul>
+                                    <li><strong>Check Roast Date:</strong> Use beans roasted within 2-3 weeks. Store them properly.</li>
+                                    <li><strong>Adjust Ratio:</strong> Try a slightly stronger ratio (e.g., 1:14).</li>
+                                    <li><strong>Consider Water:</strong> Experiment with filtered water or bottled spring water. Tap water quality varies wildly.</li>
+                                </ul>
+                            </li>
+                        </ul>
+                        <h3 class="text-xl font-bold mb-2">Problem: Brew Time Too Long / Slow Drainage</h3>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Possible Causes:</strong>
+                                <ul>
+                                    <li>Grind is too fine.</li>
+                                    <li>Filter is clogged with fines.</li>
+                                    <li>Coffee bed is too compacted (e.g., too much coffee).</li>
+                                </ul>
+                            </li>
+                            <li><strong>Fixes:</strong>
+                                <ul>
+                                    <li><strong>Coarsen Grind:</strong> This is the primary fix.</li>
+                                    <li><strong>Ensure Proper Filter Use:</strong> Make sure the triple-folded side is aligned with the spout for proper air escape.</li>
+                                    <li><strong>Don't Over-dose:</strong> Stick to recommended coffee amounts for your Chemex size.</li>
+                                </ul>
+                            </li>
+                        </ul>
+                        <h3 class="text-xl font-bold mb-2">Problem: Brew Time Too Short / Fast Drainage</h3>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Possible Causes:</strong>
+                                <ul>
+                                    <li>Grind is too coarse.</li>
+                                    <li>Not enough coffee.</li>
+                                    <li>Pouring too fast.</li>
+                                </ul>
+                            </li>
+                            <li><strong>Fixes:</strong>
+                                <ul>
+                                    <li><strong>Fine Grind:</strong> This is the primary fix.</li>
+                                    <li><strong>Increase Coffee Dose:</strong> Ensure you're using enough coffee for the water.</li>
+                                    <li><strong>Slow Down Pour:</strong> More controlled, slower pouring allows for more contact time.</li>
+                                </ul>
+                            </li>
+                        </ul>
+                        <p>Mastering the Chemex is about practice and observation. Keep notes if you're serious: coffee type, grind setting, water temperature, total brew time, and tasting notes. This systematic approach will quickly reveal patterns and help you pinpoint the precise adjustments needed.</p>
+                    </main>
+                    <div class="page-number">23</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Brewing Troubleshooting Flowchart</h2></header>
+                            <p>Here's a simple flowchart to guide your troubleshooting process:</p>
+                            <div class="flex flex-col items-center justify-center p-4 bg-gray-50 rounded-lg shadow-inner text-sm">
+                                <p class="font-bold text-base mb-2">START: How does your coffee taste?</p>
+                                <div class="flex items-center space-x-2">
+                                    <span>➡️</span>
+                                    <div class="border border-blue-300 p-2 rounded-md">Sour / Acidic</div>
+                                    <span>➡️</span>
+                                    <div class="border border-red-300 p-2 rounded-md">Under-extracted</div>
+                                </div>
+                                <p class="my-2">⬇️</p>
+                                <div class="border border-green-300 p-2 rounded-md font-bold">Fix: Make Grind FINER</div>
+                                <p class="my-4 font-bold text-base">OR</p>
+                                <div class="flex items-center space-x-2">
+                                    <span>➡️</span>
+                                    <div class="border border-blue-300 p-2 rounded-md">Bitter / Harsh</div>
+                                    <span>➡️</span>
+                                    <div class="border border-red-300 p-2 rounded-md">Over-extracted</div>
+                                </div>
+                                <p class="my-2">⬇️</p>
+                                <div class="border border-green-300 p-2 rounded-md font-bold">Fix: Make Grind COARSER</div>
+                                <ul class="list-disc text-left ml-6 w-full">
+                                    <li><strong>Weak/Watery:</strong> Increase coffee dose, check water temp, improve pour.</li>
+                                    <li><strong>Flat/Dull:</strong> Use fresher beans, adjust ratio, check water quality.</li>
+                                    <li><strong>Sediment:</strong> Coarsen grind slightly, check filter seating.</li>
+                                </ul>
+                                <p class="mt-4 italic">Remember: Change only ONE variable at a time!</p>
+                            </div>
+                            <p class="mt-4">With this guide, you're equipped to diagnose and fix most common brewing issues. Embrace the mistakes—they're how you truly learn and refine your craft. Soon, you'll intuitively know what to adjust just by tasting your coffee.</p>
+                        </main>
+                        <div class="page-number">24</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 13 (index 12): Chapter 6 Part 1 / Chapter 6 Cont. (Ratios) -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 6: Beyond the Basics - The Obsessive's Journey</h2></header>
+                        <p>Once you've mastered the fundamentals—consistent grind, proper ratio, controlled pour, and troubleshooting common issues—the journey truly begins. This is the path of the obsessive, where small adjustments yield profound results. It's about moving from making good coffee to making <em>your</em> coffee, tailored precisely to your palate and the unique characteristics of each bean.</p>
+                        <h3 class="text-xl font-bold mb-2">Experiment with Water: The Unsung Hero</h3>
+                        <p>Your coffee is 98% water. Yet, it's often the most overlooked variable. Tap water quality varies wildly from region to region, city to city, and even day to day. Minerals, chlorine, and pH levels all dramatically affect how coffee extracts and tastes.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Filtered Tap Water:</strong> A good charcoal filter (like a Brita or a faucet filter) will remove chlorine and some impurities, offering a noticeable improvement for most tap water sources.</li>
+                            <li><strong>Bottled Spring Water:</strong> Many spring waters have a mineral composition that is excellent for coffee. Look for waters with a relatively balanced mineral content, avoiding extremes.</li>
+                            <li><strong>Reconstituted Water (The Obsessive's Play):</strong> For ultimate control, some enthusiasts use distilled water and add back specific mineral packets (like Third Wave Water) to create water with an ideal brewing profile. This sounds extreme, and it is, but the difference is undeniable.</li>
+                        </ul>
+                        <p>Try brewing the same coffee with different water sources and taste the difference. You might be shocked.</p>
+                    </main>
+                    <div class="page-number">25</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Chapter 6: Beyond the Basics (Cont.)</h2></header>
+                            <h3 class="text-xl font-bold mb-2">Vary Your Ratios: Fine-Tuning Strength and Body</h3>
+                            <p>The standard 1:15 ratio is a great starting point, but it's not a rigid rule. Different beans, roast levels, and personal preferences call for adjustments. This is where your digital scale becomes your best friend.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Stronger Coffee (e.g., 1:14 or 1:13):</strong> Use more coffee relative to water. This will result in a more intense flavor, fuller body, and potentially more pronounced acidity or bitterness. Great for darker roasts or if you like a bold cup.</li>
+                                <li><strong>Lighter Coffee (e.g., 1:16 or 1:17):</strong> Use less coffee relative to water. This will yield a milder flavor, lighter body, and often highlight delicate floral or fruity notes, especially in lighter roasted, high-quality beans. This can reduce bitterness.</li>
+                            </ul>
+                            <p>Don't be afraid to experiment. Change the ratio by just 1 gram of coffee or 10 grams of water and taste the difference. Keep notes on what you prefer for different beans.</p>
+                            <h3 class="text-xl font-bold mb-2">Beyond Circular Pours: Advanced Pouring Techniques</h3>
+                            <p>While concentric circles are the foundation, advanced brewers play with pour patterns to influence extraction:</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Pulse Pouring:</strong> Instead of one continuous pour after the bloom, you can do several smaller pours (pulses) with pauses in between. This allows the water to drain more between pours, often leading to a clearer, sweeter cup.</li>
+                                <li><strong>Edge vs. Center Pouring:</strong> Most of your pouring should avoid the edges of the filter. However, some experienced brewers will occasionally pour slightly more towards the edge or center depending on how the coffee bed is extracting, aiming for a perfectly even draw-down. This is advanced territory and requires a keen eye and palate.</li>
+                            </ul>
+                            <p>These techniques are refinements. Master the basics first, then layer on these nuances. The goal is always to achieve an even extraction from all the coffee grounds.</p>
+                        </main>
+                        <div class="page-number">26</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 14 (index 13): Roast Levels & Freshness -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 6: Beyond the Basics (Cont.)</h2></header>
+                        <h3 class="text-xl font-bold mb-2">Understanding Roast Levels and Bean Origin</h3>
+                        <p>The world of specialty coffee is vast and rewarding. Don't limit yourself to "light," "medium," or "dark" roasts. Explore:</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Single Origin Beans:</strong> These coffees come from a single farm or region, allowing you to taste the unique "terroir" (the environmental factors that influence the bean's flavor) of that place. Ethiopian Yirgacheffe will taste wildly different from a Colombian Supremo.</li>
+                            <li><strong>Light Roasts:</strong> Often retain more of the bean's inherent acidity and fruity/floral notes. They can be more complex and nuanced but also more challenging to brew perfectly.</li>
+                            <li><strong>Medium Roasts:</strong> A balance between origin characteristics and roast flavors (caramel, chocolate, nuttiness). A great starting point for exploration.</li>
+                            <li><strong>Dark Roasts:</strong> Develop stronger roast flavors, often with notes of chocolate, smoke, and sometimes bitterness. They are generally less nuanced than lighter roasts but can be very satisfying.</li>
+                        </ul>
+                        <p>Buy small bags of different single-origin beans and roasts. Keep a tasting journal. Train your palate to identify different notes and what you enjoy most. This is where coffee becomes truly exciting.</p>
+                        <h3 class="text-xl font-bold mb-2">The Importance of Freshness: Roast Date is King</h3>
+                        <p>Unlike wine, coffee does not get better with age. It starts losing its aromatic compounds almost immediately after roasting. Always look for a **roast date** on the bag, not just a "best by" date.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Optimal Window:</strong> 5-20 days post-roast is generally ideal for brewing. The coffee has had time to degas (release CO2) but is still vibrant with fresh flavors.</li>
+                            <li><strong>Storage:</strong> Store whole beans in an opaque, airtight container in a cool, dark place. Do not freeze or refrigerate coffee, as it can absorb odors and moisture.</li>
+                        </ul>
+                        <p>Freshly roasted and ground coffee is the absolute foundation of excellent coffee. Without it, no amount of precise brewing technique will save your cup.</p>
+                    </main>
+                    <div class="page-number">27</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Chapter 6: Beyond the Basics (Cont.)</h2></header>
+                            <h3 class="text-xl font-bold mb-2">Keeping Notes: Your Personal Coffee Log</h3>
+                            <p>For the truly obsessive, a brewing log is invaluable. This isn't about being overly scientific, but about creating a feedback loop for improvement. A simple notebook or a spreadsheet will do.</p>
+                            <h3 class="text-xl font-bold mb-2">What to Log:</h3>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Date & Time:</strong> When you brewed.</li>
+                                <li><strong>Coffee Details:</strong> Bean origin, roaster, roast date, days off roast.</li>
+                                <li><strong>Grinder Setting:</strong> The number/setting on your grinder.</li>
+                                <li><strong>Coffee Dose:</strong> Grams of coffee.</li>
+                                <li><strong>Water Dose:</strong> Grams of water.</li>
+                                <li><strong>Water Temperature:</strong> Target and actual if you have a thermometer.</li>
+                                <li><strong>Bloom Time & Water:</strong> (e.g., 45s, 60g)</li>
+                                <li><strong>Total Brew Time:</strong> From start of bloom to end of drawdown.</li>
+                                <li><strong>Taste Notes:</strong> Be descriptive (sour, bitter, sweet, floral, fruity, nutty, flat, watery, etc.). What worked? What didn't?</li>
+                                <li><strong>Adjustments Made:</strong> What you changed for the next brew based on the taste.</li>
+                            </ul>
+                            <p>Over time, you'll start to see patterns. You'll understand how your grinder interacts with different beans, what grind settings work best for certain roast levels, and how subtle changes in water temperature or pouring technique influence the final cup. This systematic approach is how you graduate from following recipes to truly understanding and mastering your craft.</p>
+                            <p>The journey into coffee is endless. There's always a new bean, a new technique, a new subtle variable to explore. Embrace the learning, savor the process, and enjoy the incredible coffee you'll be making.</p>
+                        </main>
+                        <div class="page-number">28</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 15 (index 14): Chapter 7 Part 1 / Chapter 7 Cont. (Grinder/Kettle) -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Chapter 7: Maintenance as Meditation - Caring for Your Tools</h2></header>
+                        <p>You've invested in your Chemex setup, and you've committed to the ritual. Now, you must commit to the care of your tools. Maintenance isn't a chore; it's another facet of the ritual, a quiet act of respect for the objects that bring you daily pleasure. A clean Chemex is a happy Chemex, and it makes better coffee.</p>
+                        <p>Old coffee oils and residues, if left unchecked, will go rancid and impart off-flavors to your fresh brew. You'll start tasting bitterness or staleness even if your beans are fresh and your technique is perfect. Think of it like cooking: you wouldn't use a dirty pan for a gourmet meal. The same applies to your coffee equipment.</p>
+                        <h3 class="text-xl font-bold mb-2">Daily Ritual: After Every Brew</h3>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Discard Filter & Grounds:</strong> Immediately after your coffee has finished dripping, carefully lift and discard the filter with the spent grounds. Don't let them sit in the Chemex.</li>
+                            <li><strong>Rinse Thoroughly:</strong> Rinse the Chemex thoroughly with hot water. A good, strong rinse is often enough for daily cleaning, especially if you brew daily.</li>
+                            <li><strong>Air Dry:</strong> Invert the Chemex on a drying rack or stand. Ensure proper airflow to prevent mold or musty smells.</li>
+                        </ul>
+                        <h3 class="text-xl font-bold mb-2">Weekly Deep Clean: For Pristine Performance</h3>
+                        <p>At least once a week, give your Chemex a more thorough cleaning to remove any residual coffee oils that build up over time.</p>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Soap & Water:</strong> Use a mild, unscented dish soap and a bottle brush. Avoid harsh detergents or abrasive scrubbers, which can preserve. Focus on the inside surfaces.</li>
+                            <li><strong>Vinegar Soak (Optional):</strong> For stubborn stains or mineral buildup (especially if you have hard water), fill the Chemex with a solution of equal parts white vinegar and hot water. Let it sit for 30 minutes to an hour, then scrub and rinse thoroughly.</li>
+                            <li><strong>Specialized Coffee Cleaner:</strong> Products like Cafiza or Urnex are specifically designed to strip coffee oils. Follow the product instructions carefully. These are excellent for a truly deep clean every few weeks or months.</li>
+                        </ul>
+                        <p>Always rinse thoroughly after using any cleaning agent to ensure no residue is left behind that could affect your next brew's taste.</p>
+                    </main>
+                    <div class="page-number">29</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed">
+                            <header><h2 class="text-2xl font-bold mb-4">Chapter 7: Maintenance as Meditation - Cont.</h2></header>
+                            <h3 class="text-xl font-bold mb-2">Grinder Maintenance: The Forgotten Hero</h3>
+                            <p>Your grinder is arguably the most important piece of equipment, and it's also the most often neglected. Old coffee grounds and oils can accumulate in the burrs, leading to stale flavors and inconsistent grinding.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Daily Brush-Out:</strong> After each use, tap the grinder to dislodge any stuck grounds. Use a small brush (often included with grinders or a stiff toothbrush) to sweep away grounds from the chute and burrs.</li>
+                                <li><strong>Weekly Deep Clean (Burrs):</strong>
+                                    <ol class="list-decimal ml-6 mt-2 space-y-2">
+                                        <li><strong>Unplug the grinder.</strong> This is crucial for safety.</li>
+                                        <li><strong>Remove Hopper & Top Burr:</strong> Consult your grinder's manual for specific instructions, but most have removable hoppers and top burrs.</li>
+                                        <li><strong>Brush Clean:</strong> Use a stiff brush (not water!) to clean both the top and bottom burrs, as well as the grinding chamber. Get into all the crevices to remove stuck grounds and oils.</li>
+                                        <li><strong>Reassemble:</strong> Put everything back together carefully.</li>
+                                    </ol>
+                                </li>
+                                <li><strong>Grinder Cleaning Tablets (Monthly):</strong> Products like Grindz are designed to clean burrs and grinding chambers without disassembly. You simply run them through the grinder like coffee beans. Follow instructions carefully.</li>
+                            </ul>
+                            <p>Never put water through your grinder unless it's specifically designed for wet cleaning (which most coffee grinders are not). Moisture will cause grounds to clump and can damage electronic components or burrs.</p>
+                            <h3 class="text-xl font-bold mb-2">Kettle Care: Keeping it Mineral-Free</h3>
+                            <p>If you have an electric kettle, especially a precise pour-over kettle, mineral buildup (limescale) from water can affect its performance and heating elements.</p>
+                            <ul class="list-disc ml-6 mt-4 space-y-2">
+                                <li><strong>Descaling:</strong> Periodically, descale your kettle. Fill it with a solution of equal parts white vinegar and water, or use a commercial descaling product. Bring to a boil (or heat in an electric kettle) and let it sit for 20-30 minutes before pouring out and rinsing thoroughly.</li>
+                                <li><strong>Wipe Down Exterior:</strong> Keep the exterior clean with a damp cloth.</li>
+                            </ul>
+                            <p>By making maintenance a regular part of your coffee ritual, you ensure that your equipment performs optimally, lasts longer, and, most importantly, continues to deliver the clean, delicious coffee you've come to expect. It's an investment in the longevity of your tools and the quality of your daily cup.</p>
+                        </main>
+                        <div class="page-number">30</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 16 (index 15): Conclusion Part 1 / Final Words -->
+            <div class="page">
+                <div class="page-front">
+                    <main class="space-y-4 text-base leading-relaxed">
+                        <header><h2 class="text-2xl font-bold mb-4">Conclusion: Your Transformation Awaits</h2></header>
+                        <p>You've arrived. You've navigated the great American coffee lie, understood the tragic missteps of coffee culture, embraced the accidental revolution of the Chemex, chosen your tools, learned the ritual, diagnosed the disasters, and explored the depths of obsessive refinement. You've even learned to care for your equipment as a form of meditation.</p>
+                        <p>This isn't just about making better coffee. It's about a deeper, more intentional way of living. It's about refusing to accept mediocrity when excellence is within reach. It's about reclaiming a small but significant part of your day from the relentless push for speed and convenience.</p>
+                        <p>Your Chemex is more than just a brewing device; it's a symbol. It's a symbol of your commitment to quality, to craft, and to the quiet satisfaction of a job well done. Every morning, as you measure, grind, pour, and wait, you're performing an act of resistance against the bland, mass-produced world outside your kitchen.</p>
+                        <p>You are now a person who cares about coffee. And that, in itself, is a profound transformation.</p>
+                        <h3 class="text-xl font-bold mb-2">What Next?</h3>
+                        <ul class="list-disc ml-6 mt-4 space-y-2">
+                            <li><strong>Keep Practicing:</strong> Consistency is key. The more you brew, the more intuitive the process becomes, and the more refined your palate will get.</li>
+                            <li><strong>Explore Beans:</strong> Seek out new origins, different roasters, and unique processing methods. Each bag is a new adventure.</li>
+                            <li><strong>Share the Knowledge:</strong> Share your perfectly brewed coffee with friends and family. Show them the path to true coffee appreciation. You might just start your own quiet revolution.</li>
+                            <li><strong>Experiment with Other Methods:</strong> While the Chemex is phenomenal, don't be afraid to try other manual brewing methods (V60, Aeropress, French Press) to understand their unique contributions to flavor.</li>
+                        </ul>
+                        <p>The world of coffee is vast and beautiful, filled with endless nuances to discover. You've taken the first, most important step: choosing to care. The rest is a delicious journey.</p>
+                        <p class="text-center italic mt-8 text-lg font-medium">Enjoy your coffee. Really enjoy it.</p>
+                    </main>
+                    <div class="page-number">31</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <main class="space-y-4 text-base leading-relaxed flex items-center justify-center text-center h-full">
+                            <header><h2 class="text-2xl font-bold mb-4">Final Words</h2></header>
+                            <p class="text-2xl font-bold text-gray-700">
+                                This is not just coffee; <br> this is an experience. <br> This is mindful living.
+                            </p>
+                        </main>
+                        <div class="page-number">32</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Page 17 (index 16): Blank back page if needed for odd number of content pages after final words. -->
+            <!-- If your book truly ends on an odd page number, this ensures the last physical page still has a back. -->
+            <div class="page">
+                <div class="page-front">
+                    <!-- Blank -->
+                    <div class="page-number">33</div>
+                </div>
+                <div class="page-back">
+                    <div class="page-back-content-container"> <!-- Wrapper for readability transform -->
+                        <!-- Blank -->
+                        <div class="page-number">34</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="prev-arrow" class="nav-arrow">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+        </div>
+        <div id="next-arrow" class="nav-arrow">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const book = document.getElementById('book');
+            const pages = book.querySelectorAll('.page'); // These are individual physical pages
+            const prevBtn = document.getElementById('prev-arrow');
+            const nextBtn = document.getElementById('next-arrow');
+
+            // currentPageNum represents the lowest *content page number* visible on the current spread.
+            // When closed, it's implicitly content page 1 (the cover).
+            // When opened to TOC, it's content page 2. Then page 4, page 6, etc.
+            let currentPageNum = 1; 
+
+            // Function to update the display and z-index of all individual pages
+            function updatePageDisplay() {
+                const totalPhysicalPages = pages.length;
+
+                pages.forEach((pageElement, index) => {
+                    // Get the .page-back element and its content container
+                    const pageBack = pageElement.querySelector('.page-back');
+                    const pageBackContentContainer = pageBack ? pageBack.querySelector('.page-back-content-container') : null;
+
+                    // Calculate the content page numbers for the front and back of this physical page
+                    const contentPageNumFront = (2 * index) + 1; 
+                    const contentPageNumBack = (2 * index) + 2;   
+
+                    // Reset state for each page element
+                    pageElement.style.display = 'none'; // Hide by default
+                    pageElement.classList.remove('flipped'); // Ensure not flipped unless needed
+                    pageElement.style.left = ''; // Clear previous left position
+                    pageElement.style.zIndex = ''; // Clear previous z-index
+                    
+                    // Remove readability class initially
+                    if (pageBackContentContainer) {
+                        pageBackContentContainer.classList.remove('page-back-content-readable');
+                    }
+
+
+                    if (currentPageNum === 1) { // Book is closed, showing only the cover
+                        if (index === 0) { // Only the first physical page (cover) should be visible
+                            pageElement.style.display = 'block';
+                            pageElement.style.left = '0%'; // Cover spans the entire book width initially
+                            pageElement.style.zIndex = totalPhysicalPages + 10; // Ensure cover is on top
+                        }
+                    } else { // Book is open, showing a two-page spread
+                        const currentLeftContentPage = currentPageNum; // The page number on the left side of the spread
+                        const currentRightContentPage = currentPageNum + 1; // The page number on the right side of the spread
+                        
+                        // Handle pages that are part of the *left stack* (already flipped)
+                        // These are physical pages whose front content is before the current left content page.
+                        if (contentPageNumFront < currentLeftContentPage) {
+                            pageElement.style.display = 'block';
+                            pageElement.classList.add('flipped'); // These pages are flipped over
+                            pageElement.style.left = '0%'; // They sit on the left side
+                            pageElement.style.zIndex = index + 1; // Stack them, higher index on top of stack
+                            if (pageBackContentContainer) {
+                                pageBackContentContainer.classList.add('page-back-content-readable'); // Make back content readable
+                            }
+                        } 
+                        
+                        // Handle the physical page that contains the *current left content page* (e.g., page 2)
+                        // This means the 'back' of this physical page is currently visible on the left.
+                        else if (contentPageNumBack === currentLeftContentPage) {
+                            pageElement.style.display = 'block';
+                            pageElement.classList.add('flipped'); // Its back is showing
+                            pageElement.style.left = '0%'; // Position on the left side of the spread
+                            pageElement.style.zIndex = totalPhysicalPages + 5; // A bit higher to be above the stack
+                            if (pageBackContentContainer) {
+                                pageBackContentContainer.classList.add('page-back-content-readable'); // Make back content readable
+                            }
+                        }
+
+                        // Handle the physical page that contains the *current right content page* (e.g., page 3)
+                        // This means the 'front' of this physical page is currently visible on the right.
+                        else if (contentPageNumFront === currentRightContentPage) {
+                            pageElement.style.display = 'block';
+                            pageElement.classList.remove('flipped'); // Its front is showing
+                            pageElement.style.left = '50%'; // Position on the right side of the spread
+                            pageElement.style.zIndex = totalPhysicalPages + 6; // Highest z-index for the active right page
+                        }
+
+                        // Handle pages that are *yet to be flipped* (behind the right page of the current spread)
+                        // These are physical pages whose front content is beyond the current right content page.
+                        else if (contentPageNumFront > currentRightContentPage) {
+                            pageElement.style.display = 'block';
+                            pageElement.classList.remove('flipped'); // Not flipped yet
+                            pageElement.style.left = '50%'; // They sit on the right side
+                            pageElement.style.zIndex = totalPhysicalPages - index; // Stack them, lower index on top of this stack
+                        }
+                    }
+                });
+                
+                updateButtons();
+            }
+
+            // Function to update visibility of navigation buttons
+            function updateButtons() {
+                // Previous button is visible if not on the very first page (page 1 - cover)
+                prevBtn.style.display = currentPageNum > 1 ? 'flex' : 'none';
+
+                // Calculate the maximum content page number based on available physical pages
+                // Each physical page has two content pages (front and back).
+                // The last possible *left* content page number is (totalPhysicalPages * 2) - 1.
+                const maxContentPageNum = (pages.length * 2) - 1; 
+                
+                // Next button is visible if there are more content pages to show
+                nextBtn.style.display = currentPageNum < maxContentPageNum ? 'flex' : 'none';
+            }
+
+            // Handles moving to the next spread
+            function goNextPage() {
+                // If currently on the cover (logical page 1), clicking next moves to logical page 2 (TOC)
+                if (currentPageNum === 1) {
+                    currentPageNum = 2; 
+                } else {
+                    // Otherwise, move to the next spread (increment by 2 pages)
+                    currentPageNum += 2; 
+                }
+                updatePageDisplay();
+            }
+
+            // Handles moving to the previous spread
+            function goPrevPage() {
+                // If currently on logical page 2 (TOC), clicking prev moves back to the cover (logical page 1)
+                if (currentPageNum === 2) {
+                    currentPageNum = 1; 
+                } else {
+                    // Otherwise, move to the previous spread (decrement by 2 pages)
+                    currentPageNum -= 2; 
+                }
+                updatePageDisplay();
+            }
+
+            nextBtn.addEventListener('click', goNextPage);
+            prevBtn.addEventListener('click', goPrevPage);
+
+            // Keyboard navigation
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'ArrowRight') {
+                    goNextPage();
+                } else if (e.key === 'ArrowLeft') {
+                    goPrevPage();
+                }
+            });
+
+            // Initial setup when the page loads
+            updatePageDisplay();
+        });
+    </script>
+</body>
+</html>
